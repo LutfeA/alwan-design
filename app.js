@@ -18,6 +18,7 @@ const demoProducts = [
 
 let products = [];
 let selectedCategory = "all";
+let offersOnly = false;
 let editingImages = [];
 let editingVideos = [];
 let currentUser = null;
@@ -100,11 +101,18 @@ function renderProducts() {
   const visible = products.filter(p => {
     const matchesCategory = selectedCategory === "all" || p.category === selectedCategory;
     const matchesQuery = [p.name, p.category, p.description].join(" ").toLowerCase().includes(query);
-    return p.active !== false && matchesCategory && matchesQuery;
+    return p.active !== false && matchesCategory && matchesQuery && (!offersOnly || Number(p.discount) > 0);
   });
   const grid = $("#productGrid");
   $("#emptyState").hidden = visible.length > 0;
-  grid.innerHTML = visible.map((p, index) => `
+  renderProductGrid(grid, visible);
+  const featured = offersOnly ? [] : products.filter(p => p.active !== false && p.featured);
+  $("#featuredProducts").hidden = featured.length === 0;
+  renderProductGrid($("#featuredGrid"), featured);
+  observeReveals();
+}
+function renderProductGrid(grid, items) {
+  grid.innerHTML = items.map((p, index) => `
     <article class="product-card reveal" style="--card-index:${index}" data-product-id="${escapeHTML(p.id)}">
       <button class="product-open" data-open-product="${escapeHTML(p.id)}" aria-label="عرض ${escapeHTML(p.name)}">
         <div class="product-card-top"><span class="product-number">0${index + 1} / ALWAN OBJECT</span>${Number(p.discount) > 0 ? `<span class="discount-badge">خصم ${Number(p.discount)}%</span>` : p.featured ? `<span class="featured-badge">اختيار ألوان ✳</span>` : ""}</div>
@@ -117,7 +125,6 @@ function renderProducts() {
       </button>
     </article>`).join("");
   $$("[data-open-product]", grid).forEach(btn => btn.addEventListener("click", () => openProduct(btn.dataset.openProduct)));
-  observeReveals();
 }
 function renderModalMedia(product, activeIndex = 0) {
   const items = mediaList(product);
@@ -462,6 +469,12 @@ function initPublic() {
   setSocialLinks();
   $("#year").textContent = new Date().getFullYear();
   $("#productSearch").addEventListener("input", renderProducts);
+  $("#offersFilter").addEventListener("click", () => {
+    offersOnly = !offersOnly;
+    $("#offersFilter").classList.toggle("active", offersOnly);
+    $("#offersFilter").setAttribute("aria-pressed", String(offersOnly));
+    renderProducts();
+  });
   $$("[data-close-product]").forEach(el => el.addEventListener("click", closeProduct));
   document.addEventListener("keydown", event => { if (event.key === "Escape") closeProduct(); });
   initMotion();
